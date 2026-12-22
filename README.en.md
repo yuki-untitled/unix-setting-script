@@ -75,12 +75,15 @@ git push origin v1.0.0
 
 * Save `.sh` files as UTF-8 (without BOM) with LF line endings, and make line 1 `#!/bin/bash`. If CR characters get mixed in, bash cannot read the commands correctly. `.gitattributes` fixes them to LF.
 * Define every string shown on screen in the message function of each script (`msg` and others), as both `ja:key` and `en:key`. The number of places where values are inserted (`%s`) must be the same in Japanese and English.
+* Processing used by several scripts (`init_lang`, `load_env`, `urlencode`, `build_url`, `in_proxy_network`) is placed in each script with the same body (`proxy_user.sh` adds the prefix `__proxy_` to the names), so that each script can be distributed and used as a single file. When you change it, change every copy the same way.
 * The English README (`README.en.md`) is a translation of the Japanese one. If they differ, the Japanese version is authoritative. When you change the Japanese version, update the English version in the same commit.
 * Line 1 of each README has the form `# Name — summary` (the summary is used in the release notes; the top-level README is excluded).
 * On every push and pull request, GitHub Actions (`.github/workflows/lint.yml`) checks the following and fails if any check fails.
   * ShellCheck reports no warnings.
   * No BOM, no CR characters, valid UTF-8, and line 1 is `#!/bin/bash`.
   * The same keys are defined for `ja` and `en`, the number of `%s` is the same, every key used is defined, and every key defined is used.
+  * The body of processing placed in several scripts (including the comment right before it) is the same in every copy.
+  * All tests that check each tool's acceptance criteria (`.github/tests/run-tests.sh`) pass. The tests run inside a temporary folder and do not change system files.
 
 ## 📝 License
 
