@@ -60,18 +60,17 @@ PROXY_DNS="domain used for detection (shown on the search line on the campus or 
 
 ### Setup
 
-1. Put `proxy.env`, `proxy_user.sh` and `proxy_system.sh` in your home directory `~`.
-2. Edit `~/proxy.env` for your environment and restrict its permissions.
+1. Get the scripts: `git clone` the repository, or extract `proxy-auto-settings-<version>.zip` from [Releases](../../../releases). Run the following commands in the `proxy-auto-settings/` folder you got.
+2. Put `proxy.env` in your home directory (without overwriting an existing one), edit it for your environment, and restrict its permissions.
    ```bash
+   [ -f ~/proxy.env ] || cp proxy.env ~/proxy.env
    vim ~/proxy.env
    chmod 600 ~/proxy.env
    ```
-3. Put the scripts in `/usr/local/bin/proxy/` and make them executable.
+3. Put the scripts in `/usr/local/bin/proxy/`. `install` creates the folder if it is missing (`-D`) and copies the files and sets the executable permission (`-m 755`) in one step.
    ```bash
-   sudo mkdir -p /usr/local/bin/proxy
-   sudo cp ~/proxy_user.sh /usr/local/bin/proxy/user
-   sudo cp ~/proxy_system.sh /usr/local/bin/proxy/system
-   sudo chmod +x /usr/local/bin/proxy/user /usr/local/bin/proxy/system
+   sudo install -D -m 755 proxy_user.sh   /usr/local/bin/proxy/user
+   sudo install -D -m 755 proxy_system.sh /usr/local/bin/proxy/system
    ```
 4. So that you are not asked for a password every time a terminal opens, add the following line at the end with `sudo visudo` (replace `username` with the name shown by `whoami`).
    ```text
@@ -85,6 +84,25 @@ PROXY_DNS="domain used for detection (shown on the search line on the campus or 
    [ -f /usr/local/bin/proxy/system ] && sudo /usr/local/bin/proxy/system
    ```
 6. From the next time you open a terminal (or run `source ~/.bashrc`), the settings switch automatically.
+
+### Updating
+
+When a new version is released, replace only the 2 scripts in `/usr/local/bin/proxy/`. Their location and file names do not change, so the `~/proxy.env`, `~/.bashrc` and `sudoers` settings keep working as they are.
+
+1. Get the new version: `git pull` if you cloned the repository, otherwise extract `proxy-auto-settings-<version>.zip` from [Releases](../../../releases).
+2. In the folder you got (`proxy-auto-settings/`), run the same commands as in step 3 of Setup to replace the scripts.
+   ```bash
+   sudo install -D -m 755 proxy_user.sh   /usr/local/bin/proxy/user
+   sudo install -D -m 755 proxy_system.sh /usr/local/bin/proxy/system
+   ```
+3. Check that they were replaced (no output means the contents are the same).
+   ```bash
+   diff proxy_user.sh   /usr/local/bin/proxy/user
+   diff proxy_system.sh /usr/local/bin/proxy/system
+   ```
+4. Open a new terminal or run `source ~/.bashrc`, and the new version switches the settings.
+
+* Some versions change how `proxy.env` is written. Before updating, read "Change History" and fix `~/proxy.env` if needed.
 
 ## Acceptance Criteria
 
@@ -129,4 +147,5 @@ PROXY_DNS="domain used for detection (shown on the search line on the campus or 
 * 2026-12-22: Added Japanese and English messages so that people outside Japan can use the scripts, and added the English README (`README.en.md`).
 * 2026-12-22: Detection used a substring match, so the proxy was also applied on other domains containing `PROXY_DNS` (such as `xcorp.example.jp`). It now matches whole domains on the `search` line (How Detection Works; `proxy_user.sh` acceptance criteria 4 and 5).
 * 2026-12-22: Removing the settings also deleted lines you wrote yourself in `~/.curlrc`, `/etc/environment` and `/etc/wgetrc` (such as `proxy-insecure`), so only lines in the form this script writes are now removed (`proxy_user.sh` acceptance criterion 6, `proxy_system.sh` acceptance criterion 4).
+* 2026-12-22: There was no procedure for moving an existing setup to a new version of the scripts, so "Updating" was added. The script installation in Setup now uses the same 2 `install` lines as updating.
 * 2026-12-22: Without `git`, an error was shown every time a terminal opened, so the Git setting is now skipped (`proxy_user.sh` acceptance criterion 7).

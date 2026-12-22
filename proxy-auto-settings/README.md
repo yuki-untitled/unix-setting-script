@@ -58,18 +58,17 @@ PROXY_DNS="判別に使うドメイン（学内・社内 LAN の search 行に�
 
 ### 設定手順
 
-1. `proxy.env`・`proxy_user.sh`・`proxy_system.sh` を、ホームディレクトリ `~` に置く。
-2. `~/proxy.env` を、使う環境に合わせて書き換え、権限を絞る。
+1. スクリプトを入手する。リポジトリを `git clone` するか、[Releases](../../../releases) の `proxy-auto-settings-<バージョン>.zip` を展開する。以降のコマンドは、入手した `proxy-auto-settings/` フォルダで実行する。
+2. `proxy.env` をホームディレクトリに置き（すでにあれば上書きしない）、使う環境に合わせて書き換えて、権限を絞る。
    ```bash
+   [ -f ~/proxy.env ] || cp proxy.env ~/proxy.env
    vim ~/proxy.env
    chmod 600 ~/proxy.env
    ```
-3. スクリプトを `/usr/local/bin/proxy/` に置き、実行権限を付ける。
+3. スクリプトを `/usr/local/bin/proxy/` に置く。`install` は、フォルダが無ければ作り（`-D`）、コピーと実行権限の設定（`-m 755`）を一度に行う。
    ```bash
-   sudo mkdir -p /usr/local/bin/proxy
-   sudo cp ~/proxy_user.sh /usr/local/bin/proxy/user
-   sudo cp ~/proxy_system.sh /usr/local/bin/proxy/system
-   sudo chmod +x /usr/local/bin/proxy/user /usr/local/bin/proxy/system
+   sudo install -D -m 755 proxy_user.sh   /usr/local/bin/proxy/user
+   sudo install -D -m 755 proxy_system.sh /usr/local/bin/proxy/system
    ```
 4. ターミナルを開くたびにパスワードを聞かれないよう、`sudo visudo` で末尾に次の行を足す（`ユーザー名` は `whoami` で表示される名前に置き換える）。
    ```text
@@ -83,6 +82,25 @@ PROXY_DNS="判別に使うドメイン（学内・社内 LAN の search 行に�
    [ -f /usr/local/bin/proxy/system ] && sudo /usr/local/bin/proxy/system
    ```
 6. 次にターミナルを開いたとき（または `source ~/.bashrc` を実行したとき）から、自動で切り替わる。
+
+### 更新手順
+
+新しい版が出たら、`/usr/local/bin/proxy/` のスクリプト 2 本だけを差し替える。置き場所とファイル名は変わらないので、`~/proxy.env`・`~/.bashrc`・`sudoers` の設定はそのまま使える。
+
+1. 新しい版を入手する。リポジトリを clone している場合は `git pull`、そうでなければ [Releases](../../../releases) の `proxy-auto-settings-<バージョン>.zip` を展開する。
+2. 入手したフォルダ（`proxy-auto-settings/`）で、設定手順 3 と同じコマンドを実行して、スクリプトを差し替える。
+   ```bash
+   sudo install -D -m 755 proxy_user.sh   /usr/local/bin/proxy/user
+   sudo install -D -m 755 proxy_system.sh /usr/local/bin/proxy/system
+   ```
+3. 差し替わったことを確かめる（何も表示されなければ同じ内容）。
+   ```bash
+   diff proxy_user.sh   /usr/local/bin/proxy/user
+   diff proxy_system.sh /usr/local/bin/proxy/system
+   ```
+4. 新しいターミナルを開くか、`source ~/.bashrc` を実行すると、新しい版で切り替わる。
+
+* 版によっては `proxy.env` の書き方が変わる。更新の前に「変更理由」を見て、必要なら `~/proxy.env` を直す。
 
 ## 受入基準
 
@@ -127,4 +145,5 @@ PROXY_DNS="判別に使うドメイン（学内・社内 LAN の search 行に�
 * 2026-12-22：日本以外の利用者も使えるよう、画面を日本語と英語に対応させ、英語版の README（`README.en.md`）を追加した。
 * 2026-12-22：判別が部分一致だったため、`PROXY_DNS` を含む別のドメイン（`xcorp.example.jp` など）でもプロキシを適用していた。`search` 行のドメイン単位の一致に変えた（自動判別の仕組み、`proxy_user.sh` の受入基準 4・5）。
 * 2026-12-22：解除のときに、自分で書いた `~/.curlrc`・`/etc/environment`・`/etc/wgetrc` の行（`proxy-insecure` など）まで消していたため、このスクリプトが書く形の行だけを消すようにした（`proxy_user.sh` の受入基準 6、`proxy_system.sh` の受入基準 4）。
+* 2026-12-22：すでに設定した環境でスクリプトを新しい版にする手順が無かったため、「更新手順」を追加した。あわせて、設定手順のスクリプトの配置を、更新と同じ `install` の 2 行にそろえた。
 * 2026-12-22：`git` が無い環境では、ターミナルを開くたびにエラーが出ていたため、Git の設定を飛ばすようにした（`proxy_user.sh` の受入基準 7）。
