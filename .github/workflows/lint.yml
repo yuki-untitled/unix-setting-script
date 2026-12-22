@@ -1,0 +1,19 @@
+# 仕様: README.md#-開発時の決まり
+name: lint
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check-sh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: ShellCheck
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck
+      - name: Check encoding and messages of .sh files
+        run: python3 -I .github/scripts/check-sh.py .

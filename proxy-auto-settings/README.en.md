@@ -1,0 +1,120 @@
+# Proxy Auto Settings — Switch WSL2 proxy settings automatically to match the connected network
+
+[日本語](./README.md) | English
+
+> This is a translation of the Japanese [README.md](./README.md). If the two differ, the Japanese version is authoritative.
+
+## Issue
+
+None (no issue created)
+
+## Purpose (Why)
+
+On a campus or corporate LAN you cannot reach the outside without going through a proxy, while on networks such as your home network the proxy setting prevents connections. Switching by hand every time you open a WSL2 terminal takes time, and if you forget, `apt`, `git`, `curl` and others fail. These scripts detect the connected network when a terminal opens and apply or remove the proxy settings automatically.
+
+## What It Does (What)
+
+### Files
+
+| File | Role |
+|:---|:---|
+| `proxy.env` | Settings file with the proxy connection information (user name, password, host, port, and the domain used for detection) |
+| `proxy_user.sh` | Switches the settings of the user who runs it (environment variables, `~/.curlrc`, Git). Used with `source` from `.bashrc` |
+| `proxy_system.sh` | Switches system-wide settings (`/etc/environment`, `apt`, `wget`). Run with `sudo` |
+
+### How Detection Works
+
+If the `search` line of `/etc/resolv.conf`, which WSL2 generates, contains the `PROXY_DNS` string from `proxy.env`, the network is treated as a proxy network and the settings are **applied**; otherwise they are **removed**.
+
+### Settings Switched
+
+| Target | When applying | When removing |
+|:---|:---|:---|
+| Environment variables `http_proxy` `https_proxy` `ftp_proxy` (and the 3 upper-case ones) | Set to the proxy URL | Removed |
+| `~/.curlrc` | Writes a `proxy = "<URL>"` line and makes the file readable and writable only by you (600) | Removes lines starting with `proxy` |
+| Git global settings | Sets `http.proxy` | Removes `http.proxy`, and `https.proxy` set by earlier versions |
+| `/etc/environment` | Writes lines for the 6 environment variables above | Removes those lines |
+| `/etc/apt/apt.conf.d/99proxy` | Writes the http / https proxy for `apt` | Deletes the file |
+| `/etc/wgetrc` (only if it exists) | Writes `http_proxy` `https_proxy` `ftp_proxy` lines | Removes those lines |
+
+* The proxy URL is `http://<user>:<password>@<host>:<port>/`. If `PROXY_USER` is empty, it is `http://<host>:<port>/` without authentication.
+* Symbols in the user name and password (`@`, `:`, spaces and others) are converted into a form usable in URLs (percent-encoding).
+* When applying, the settings written last time are removed first, so lines are never duplicated no matter how often it runs.
+
+### Writing `proxy.env`
+
+```text
+PROXY_USER="user name"
+PROXY_PASS="password"
+PROXY_HOST="proxy host name"
+PROXY_PORT="port number"
+PROXY_DNS="domain used for detection (shown on the search line on the campus or corporate LAN)"
+```
+
+* Write one `KEY="value"` per line. Values are read as they are; symbols such as `$` are not expanded. `proxy.env` is never run as a shell script.
+* For a proxy that needs no authentication, set `PROXY_USER=""`.
+* Because it contains a password, make it readable only by you with `chmod 600 ~/proxy.env`.
+
+### Setup
+
+1. Put `proxy.env`, `proxy_user.sh` and `proxy_system.sh` in your home directory `~`.
+2. Edit `~/proxy.env` for your environment and restrict its permissions.
+   ```bash
+   vim ~/proxy.env
+   chmod 600 ~/proxy.env
+   ```
+3. Put the scripts in `/usr/local/bin/proxy/` and make them executable.
+   ```bash
+   sudo mkdir -p /usr/local/bin/proxy
+   sudo cp ~/proxy_user.sh /usr/local/bin/proxy/user
+   sudo cp ~/proxy_system.sh /usr/local/bin/proxy/system
+   sudo chmod +x /usr/local/bin/proxy/user /usr/local/bin/proxy/system
+   ```
+4. So that you are not asked for a password every time a terminal opens, add the following line at the end with `sudo visudo` (replace `username` with the name shown by `whoami`).
+   ```text
+   # Proxy Auto Settings
+   username ALL=(root) NOPASSWD: /usr/local/bin/proxy/system
+   ```
+5. Add the following lines at the end of `~/.bashrc`.
+   ```text
+   # Proxy Auto Settings
+   [ -f /usr/local/bin/proxy/user ] && source /usr/local/bin/proxy/user
+   [ -f /usr/local/bin/proxy/system ] && sudo /usr/local/bin/proxy/system
+   ```
+6. From the next time you open a terminal (or run `source ~/.bashrc`), the settings switch automatically.
+
+## Acceptance Criteria
+
+### `proxy_user.sh` (loaded with `source`)
+
+1. **Load it on a network whose `search` line contains `PROXY_DNS`**: the proxy URL is set in the 6 environment variables, `~/.curlrc` and Git's `http.proxy`, and "Set user proxy settings" is shown in red. The permissions of `~/.curlrc` become 600.
+2. **Load it on a network whose `search` line does not contain `PROXY_DNS`**: the 6 environment variables are removed, the `proxy` line of `~/.curlrc` and Git's `http.proxy` and `https.proxy` are removed, and "Unset user proxy settings" is shown in cyan.
+3. **Load it again in the state of 1**: `~/.curlrc` still has a single `proxy` line.
+4. **`PROXY_USER` is empty**: the URL contains no credentials.
+5. **The user name or password contains `@`, `:` or a space**: the URL is set with those characters percent-encoded.
+6. **`~/proxy.env` does not exist**: a warning is shown in yellow, and no setting is changed.
+7. **Any of `PROXY_HOST`, `PROXY_PORT` or `PROXY_DNS` is empty**: a warning is shown in yellow, and no setting is changed.
+8. **The shell after loading**: apart from the proxy environment variables, no variables such as `PROXY_PASS` and no functions of this script remain.
+
+### `proxy_system.sh` (run with `sudo`)
+
+1. **Run on a network whose `search` line contains `PROXY_DNS`**: lines for the 6 environment variables are written to `/etc/environment`, the `apt` setting to `/etc/apt/apt.conf.d/99proxy`, and, if `/etc/wgetrc` exists, its 3 lines; "Set system proxy settings" is shown in red.
+2. **Run on a network whose `search` line does not contain `PROXY_DNS`**: the lines written in 1 and `99proxy` are removed, and "Unset system proxy settings" is shown in cyan.
+3. **Run again in the state of 1**: the proxy lines in each file are not duplicated.
+4. **Run without `sudo`**: an error is shown and it exits (exit code 1) without changing anything.
+5. **`~/proxy.env` (of the user who ran `sudo`) does not exist**: an error is shown and it exits (exit code 1) without changing anything.
+6. **`PROXY_HOST` or `PROXY_DNS` contains characters other than letters, digits, `.` and `-`, `PROXY_PORT` contains non-digits, or any of them is empty**: an error is shown and it exits (exit code 1) without changing anything.
+7. **`proxy.env` contains a command such as `$(...)`**: the command is not run (for both scripts).
+
+## Constraints and Related Features
+
+* The messages are available in Japanese and English ([Display Language](../README.en.md#display-language-japanese--english)). Screen text quoted in the acceptance criteria is what is shown in English. To choose the language from `.bashrc`, write for example `source /usr/local/bin/proxy/user --lang en` or `sudo /usr/local/bin/proxy/system --lang en`.
+* Assumes an environment where WSL2 generates `/etc/resolv.conf`. Detection checks whether the `search` line contains the `PROXY_DNS` string (substring match).
+* Detection runs only once, when a terminal opens. If you connect to another network while it is open, that terminal's settings do not change.
+* Changes to `/etc/environment` take effect in shells started from the next login.
+* Running `proxy_system.sh` without a password requires the `sudoers` setting in step 4 of the setup.
+
+## Change History
+
+* 2026-12-22: Unified the spec format across the repository into Why / What / acceptance criteria.
+* 2026-12-22: Added Japanese and English messages so that people outside Japan can use the scripts, and added the English README (`README.en.md`).

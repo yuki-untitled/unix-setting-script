@@ -2,15 +2,66 @@
 # sudo（root 権限）で実行するスクリプト。
 # proxy.env はユーザーが自由に書き換えられるファイルなので、
 # root として source（実行）せず、値だけを読み取って厳密に検証する。
-# 仕様: proxy-auto-settings/README.md#自動判別の仕組み
+# 仕様: proxy-auto-settings/README.md
+# 表示言語: README.md#表示言語日本語--english (メッセージは msg() の中)
 
 ENVIRONMENT_FILE="/etc/environment"
 APT_PROXY_CONF="/etc/apt/apt.conf.d/99proxy"
 WGETRC="/etc/wgetrc"
 PROXY_ENV_VARS=(http_proxy https_proxy ftp_proxy HTTP_PROXY HTTPS_PROXY FTP_PROXY)
 
+# --- 表示言語の決定 (引数: スクリプトの引数) ---
+# 仕様: README.md#表示言語日本語--english
+init_lang() {
+    UI_LANG=""
+    while [ $# -gt 0 ]; do
+        if [ "$1" = "--lang" ] && [ $# -ge 2 ]; then
+            case "$2" in ja | en) UI_LANG="$2" ;; esac
+            shift 2
+        else
+            shift
+        fi
+    done
+    if [ -z "$UI_LANG" ]; then
+        case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
+            ja*) UI_LANG=ja ;;
+            *) UI_LANG=en ;;
+        esac
+    fi
+}
+
+# --- メッセージを 1 行表示する (日本語 / English)。両方に同じキーを定義する (引数: キー, 書式に埋め込む値...) ---
+msg() {
+    local key="$1" fmt=""
+    shift
+    case "$UI_LANG:$key" in
+        ja:need_sudo) fmt='[System] エラー: sudo を付けて実行してください。' ;;
+        en:need_sudo) fmt='[System] Error: run this script with sudo.' ;;
+        ja:no_env) fmt='[System] エラー: %s が見つかりません。' ;;
+        en:no_env) fmt='[System] Error: %s not found.' ;;
+        ja:invalid) fmt='[System] エラー: %s の PROXY_HOST / PROXY_PORT / PROXY_DNS が空か、使えない文字を含んでいます。' ;;
+        en:invalid) fmt='[System] Error: PROXY_HOST / PROXY_PORT / PROXY_DNS in %s is empty or contains invalid characters.' ;;
+        ja:set) fmt='[System] システムのプロキシ設定を適用' ;;
+        en:set) fmt='[System] Set system proxy settings' ;;
+        ja:unset) fmt='[System] システムのプロキシ設定を解除' ;;
+        en:unset) fmt='[System] Unset system proxy settings' ;;
+        *) fmt="$key" ;;
+    esac
+    # shellcheck disable=SC2059 # 書式はこの関数の中で定義した固定の文字列
+    printf "$fmt\n" "$@"
+}
+
+# --- 色付きでメッセージを標準エラーに出す (引数: 色の番号, キー, 書式に埋め込む値...) ---
+say() {
+    local color="$1"
+    shift
+    printf '\e[%sm%s\e[m\n' "$color" "$(msg "$@")" 1>&2
+}
+
+init_lang "$@"
+
 if [ "$(id -u)" -ne 0 ]; then
-    echo "[System] Error: run this script with sudo." 1>&2
+    msg need_sudo 1>&2
     exit 1
 fi
 
@@ -64,7 +115,7 @@ remove_system_proxy() {
 }
 
 set_system_proxy() {
-    echo -e "\e[31m[System] Set system proxy settings\e[m" 1>&2
+    say 31 set
     remove_system_proxy
 
     local name
@@ -83,14 +134,14 @@ set_system_proxy() {
 }
 
 unset_system_proxy() {
-    echo -e "\e[36m[System] Unset system proxy settings\e[m" 1>&2
+    say 36 unset
     remove_system_proxy
 }
 
 # root で書き込む値なので、想定外の文字が入っていたら何もせず終了する
 validate_proxy_settings() {
     if ! [[ "$PROXY_HOST" =~ ^[A-Za-z0-9.-]+$ && "$PROXY_PORT" =~ ^[0-9]+$ && "$PROXY_DNS" =~ ^[A-Za-z0-9.-]+$ ]]; then
-        echo "[System] Error: invalid PROXY_HOST / PROXY_PORT / PROXY_DNS in $ENV_FILE." 1>&2
+        msg invalid "$ENV_FILE" 1>&2
         exit 1
     fi
 }
@@ -105,7 +156,7 @@ build_proxy_url() {
 
 main() {
     if [ ! -f "$ENV_FILE" ]; then
-        echo "[System] Error: $ENV_FILE not found." 1>&2
+        msg no_env "$ENV_FILE" 1>&2
         exit 1
     fi
 

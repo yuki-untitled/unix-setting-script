@@ -1,0 +1,12 @@
+# 仕様: README.md#-開発時の決まり / README.md#配布用-zipgithub-releases
+
+# bash は CR を含む行を正しく実行できないため、スクリプトと設定ファイルは LF に固定する
+*.sh text eol=lf
+*.env text eol=lf
+*.yml text eol=lf
+*.py text eol=lf
+
+# 全部入りの配布用 ZIP (git archive) に入れない開発用ファイル
+.github export-ignore
+.gitignore export-ignore
+.gitattributes export-ignore
