@@ -72,16 +72,21 @@ PROXY_DNS="domain used for detection (shown on the search line on the campus or 
    sudo install -D -m 755 proxy_user.sh   /usr/local/bin/proxy/user
    sudo install -D -m 755 proxy_system.sh /usr/local/bin/proxy/system
    ```
-4. So that you are not asked for a password every time a terminal opens, add the following line at the end with `sudo visudo` (replace `username` with the name shown by `whoami`).
-   ```text
-   # Proxy Auto Settings
-   username ALL=(root) NOPASSWD: /usr/local/bin/proxy/system
+4. So that you are not asked for a password every time a terminal opens, allow only `proxy_system.sh` to run with `sudo` without a password. Instead of `/etc/sudoers` itself, a dedicated file `/etc/sudoers.d/proxy-auto-settings` is used (deleting it undoes the setting). A mistake in sudoers makes `sudo` unusable, so the syntax is checked with `visudo -cf` before the file is put in place.
+   ```bash
+   tmp=$(mktemp)
+   echo "$(whoami) ALL=(root) NOPASSWD: /usr/local/bin/proxy/system" > "$tmp"
+   sudo visudo -cf "$tmp" && sudo install -m 440 "$tmp" /etc/sudoers.d/proxy-auto-settings
+   rm -f "$tmp"
    ```
-5. Add the following lines at the end of `~/.bashrc`.
-   ```text
+5. Add lines at the end of `~/.bashrc` that run the scripts when a terminal opens. If the `# Proxy Auto Settings` line already exists, nothing is added, so running it again never duplicates the lines.
+   ```bash
+   grep -q '# Proxy Auto Settings' ~/.bashrc || cat >> ~/.bashrc <<'EOF'
+
    # Proxy Auto Settings
    [ -f /usr/local/bin/proxy/user ] && source /usr/local/bin/proxy/user
    [ -f /usr/local/bin/proxy/system ] && sudo /usr/local/bin/proxy/system
+   EOF
    ```
 6. From the next time you open a terminal (or run `source ~/.bashrc`), the settings switch automatically.
 
@@ -147,5 +152,6 @@ When a new version is released, replace only the 2 scripts in `/usr/local/bin/pr
 * 2026-12-22: Added Japanese and English messages so that people outside Japan can use the scripts, and added the English README (`README.en.md`).
 * 2026-12-22: Detection used a substring match, so the proxy was also applied on other domains containing `PROXY_DNS` (such as `xcorp.example.jp`). It now matches whole domains on the `search` line (How Detection Works; `proxy_user.sh` acceptance criteria 4 and 5).
 * 2026-12-22: Removing the settings also deleted lines you wrote yourself in `~/.curlrc`, `/etc/environment` and `/etc/wgetrc` (such as `proxy-insecure`), so only lines in the form this script writes are now removed (`proxy_user.sh` acceptance criterion 6, `proxy_system.sh` acceptance criterion 4).
+* 2026-12-22: Editing `sudoers` and `~/.bashrc` by hand easily led to typos and duplicates, so these steps now write them with commands (Setup steps 4 and 5). The `sudoers` rule is placed in a dedicated file in `/etc/sudoers.d/`.
 * 2026-12-22: There was no procedure for moving an existing setup to a new version of the scripts, so "Updating" was added. The script installation in Setup now uses the same 2 `install` lines as updating.
 * 2026-12-22: Without `git`, an error was shown every time a terminal opened, so the Git setting is now skipped (`proxy_user.sh` acceptance criterion 7).

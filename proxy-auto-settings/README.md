@@ -70,16 +70,21 @@ PROXY_DNS="判別に使うドメイン（学内・社内 LAN の search 行に�
    sudo install -D -m 755 proxy_user.sh   /usr/local/bin/proxy/user
    sudo install -D -m 755 proxy_system.sh /usr/local/bin/proxy/system
    ```
-4. ターミナルを開くたびにパスワードを聞かれないよう、`sudo visudo` で末尾に次の行を足す（`ユーザー名` は `whoami` で表示される名前に置き換える）。
-   ```text
-   # Proxy Auto Settings
-   ユーザー名 ALL=(root) NOPASSWD: /usr/local/bin/proxy/system
+4. ターミナルを開くたびにパスワードを聞かれないよう、`proxy_system.sh` だけをパスワードなしの `sudo` で実行できるようにする。`/etc/sudoers` 本体ではなく、専用のファイル `/etc/sudoers.d/proxy-auto-settings` を置く（消せば元に戻る）。書き間違いがあると `sudo` が使えなくなるため、`visudo -cf` で文法を確かめてから置く。
+   ```bash
+   tmp=$(mktemp)
+   echo "$(whoami) ALL=(root) NOPASSWD: /usr/local/bin/proxy/system" > "$tmp"
+   sudo visudo -cf "$tmp" && sudo install -m 440 "$tmp" /etc/sudoers.d/proxy-auto-settings
+   rm -f "$tmp"
    ```
-5. `~/.bashrc` の末尾に次の行を足す。
-   ```text
+5. `~/.bashrc` の末尾に、ターミナルを開いたときにスクリプトを実行する行を足す。`# Proxy Auto Settings` の行がすでにあれば何もしないので、何度実行しても重複しない。
+   ```bash
+   grep -q '# Proxy Auto Settings' ~/.bashrc || cat >> ~/.bashrc <<'EOF'
+
    # Proxy Auto Settings
    [ -f /usr/local/bin/proxy/user ] && source /usr/local/bin/proxy/user
    [ -f /usr/local/bin/proxy/system ] && sudo /usr/local/bin/proxy/system
+   EOF
    ```
 6. 次にターミナルを開いたとき（または `source ~/.bashrc` を実行したとき）から、自動で切り替わる。
 
@@ -145,5 +150,6 @@ PROXY_DNS="判別に使うドメイン（学内・社内 LAN の search 行に�
 * 2026-12-22：日本以外の利用者も使えるよう、画面を日本語と英語に対応させ、英語版の README（`README.en.md`）を追加した。
 * 2026-12-22：判別が部分一致だったため、`PROXY_DNS` を含む別のドメイン（`xcorp.example.jp` など）でもプロキシを適用していた。`search` 行のドメイン単位の一致に変えた（自動判別の仕組み、`proxy_user.sh` の受入基準 4・5）。
 * 2026-12-22：解除のときに、自分で書いた `~/.curlrc`・`/etc/environment`・`/etc/wgetrc` の行（`proxy-insecure` など）まで消していたため、このスクリプトが書く形の行だけを消すようにした（`proxy_user.sh` の受入基準 6、`proxy_system.sh` の受入基準 4）。
+* 2026-12-22：`sudoers` と `~/.bashrc` を手で編集する手順は、書き間違いや重複が起きやすいため、コマンドで書き込む手順に変えた（設定手順 4・5）。`sudoers` は `/etc/sudoers.d/` の専用ファイルに置く。
 * 2026-12-22：すでに設定した環境でスクリプトを新しい版にする手順が無かったため、「更新手順」を追加した。あわせて、設定手順のスクリプトの配置を、更新と同じ `install` の 2 行にそろえた。
 * 2026-12-22：`git` が無い環境では、ターミナルを開くたびにエラーが出ていたため、Git の設定を飛ばすようにした（`proxy_user.sh` の受入基準 7）。
